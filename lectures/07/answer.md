@@ -4,20 +4,68 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+- STEP 4 の `cloudfront_distribution_id`：`E3BO9WV032DE69`
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/1.1 401 Unauthorized`（本文は `{"message":"Unauthorized"}`）
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-06T13:36:05.291000+00:00 2026/12/06/[$LATEST]50511ce0ecba40c18ab42fb1b7d75ed4 Using model: us.amazon.nova-lite-v1:0
+2026-12-06T13:36:06.515000+00:00 2026/12/06/[$LATEST]50511ce0ecba40c18ab42fb1b7d75ed4 Bedrock response: {"output": {"message": {"content": [{"text": "こんにちは！はじめまして。お会いできて嬉しいです。今日は何かお手伝いできることはありますか？また、何か質問や話したいことがあれば、ぜひ教えてください。日本での生活や文化など、色々なトピックについてお話しすることもできますよ。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 7, "outputTokens": 64, "totalTokens": 71, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-06T13:36:06.532000+00:00 2026/12/06/[$LATEST]50511ce0ecba40c18ab42fb1b7d75ed4 REPORT RequestId: e29cb638-26ad-480b-8593-4c2070c7f996    Duration: 3137.84 ms    Billed Duration: 3519 ms        Memory Size: 128 MB     Max Memory Used: 90 MB  Init Duration: 380.42 ms
 ```
 
 - 気づき・疑問：
@@ -26,9 +74,36 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎
+- やったこと：演習の手順説明を参照
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  - **動作**
+
+    - 時刻：2026-12-06 13:36:05 UTC（日本時間 22:36）
+    - モデル：`us.amazon.nova-lite-v1:0`
+    - トークン数：入力 7、出力 64（合計 71）
+    - 実行時間：Duration 3137.84 ms（Billed 3519 ms）
+  - **公開範囲**
+
+    URL を知っていれば誰でも画面ファイルを読み込めるが、チャットにはログインが必要。`POST /chat` には Cognito のトークンが必要で、トークンなしで呼ぶと API Gateway が 401 を返し、Lambda は呼ばれない。サインアップは画面からできず、ログインできるのは `allowed_emails` に書いたアドレスだけである。
+  - **構成**（`terraform apply` で作られたリソースより）
+
+    | 役割               | 主なリソース                                                                                                                                            |
+    | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | 画面の配信（CDN）  | `aws_cloudfront_distribution.website`、`aws_cloudfront_origin_access_control.website`                                                               |
+    | 画面ファイルの保存 | `aws_s3_bucket.website`、`aws_s3_bucket_policy.website`、`aws_s3_object.index_html`・`config_js`・`frontend[...]`                             |
+    | 利用者の認証       | `aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed[0]`                                            |
+    | API の入口         | `aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_authorizer.cognito`、`aws_api_gateway_method.chat_post`、`aws_api_gateway_stage.prod` など |
+    | アプリの処理       | `aws_lambda_function.chat`、`aws_iam_role.chat_lambda`、`aws_lambda_permission.api_gateway`                                                       |
+    | 回答の生成         | `aws_iam_role_policy.chat_lambda_bedrock`と、Lambda の環境変数 `MODEL_ID`                                                                           |
+    | ログ               | `aws_cloudwatch_log_group.chat_lambda`                                                                                                                |
+
+  - **月額試算**（推論のみ）
+
+    - 前提：利用者 100 人 × 1 日 10 回 × 20 日 = 20,000 回／月。1 回あたり入力 7・出力 64 トークン（STEP 5 の 1 回目の質問）
+    - 単価（Amazon Nova Lite、オンデマンド）：入力 0.06 ドル／100 万トークン、出力 0.24 ドル／100 万トークン
+    - 計算：20,000 ×（7 × 0.06 ＋ 64 × 0.24）÷ 1,000,000 = 20,000 × 0.00001578 = **約 0.32 ドル／月**
+    - 注意：会話を続けると、それまでの履歴も入力に含まれるため、入力トークンは回数を重ねるほど増える
 - AI ツールを使った箇所と、自分で確かめた範囲：
 - 気づき・疑問：
 
